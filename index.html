@@ -3,187 +3,163 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>選出サポートツール</title>
+    <title>選出サポートツール（予測変換版）</title>
     <style>
-        /* スマホ向けのデザイン設定 */
-        body {
-            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
-            background-color: #121212;
-            color: #ffffff;
-            margin: 0;
-            padding: 15px;
-        }
-        h2 {
-            font-size: 1.1rem;
-            color: #00ffcc;
-            border-bottom: 1px solid #333;
-            padding-bottom: 5px;
-            margin-top: 20px;
-        }
-        /* 相手のポケモンを選ぶボタンの枠 */
-        .enemy-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 10px;
-        }
-        /* ボタンのデザイン */
-        .enemy-btn {
-            background-color: #2c2c2c;
-            color: #ffffff;
-            border: 2px solid #444;
-            border-radius: 8px;
-            padding: 12px 5px;
-            font-size: 0.9rem;
-            font-weight: bold;
-            text-align: center;
-            cursor: pointer;
-            transition: 0.2s;
-            user-select: none; /* テキスト選択防止 */
-        }
-        /* ボタンがタップされた時のデザイン */
-        .enemy-btn.active {
-            background-color: #ff4757;
-            border-color: #ff6b81;
-            color: #fff;
-        }
-        /* 判定結果の枠 */
-        .result-card {
-            background-color: #1e1e1e;
-            border-left: 5px solid #444;
-            padding: 12px;
-            margin-bottom: 10px;
-            border-radius: 4px;
-        }
-        .result-card h3 {
-            margin: 0 0 5px 0;
-            font-size: 1.05rem;
-        }
-        .result-card p {
-            margin: 0;
-            font-size: 0.85rem;
-            color: #aaaaaa;
-            line-height: 1.4;
-        }
-        /* 有利・不利の色 */
-        .status-high { color: #ff4757; border-left-color: #ff4757; }
-        .status-mid { color: #ffa500; border-left-color: #ffa500; }
-        .status-low { color: #555555; border-left-color: #555555; }
+        body { font-family: sans-serif; background-color: #121212; color: #fff; margin: 0; padding: 15px; }
+        h2 { font-size: 1.1rem; color: #00ffcc; border-bottom: 1px solid #333; padding-bottom: 5px; margin-top: 20px; }
         
-        .reset-btn {
-            display: block;
-            width: 100%;
-            padding: 12px;
-            margin-top: 15px;
-            background-color: #444;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            font-weight: bold;
-        }
+        /* 入力エリア */
+        .input-group { position: relative; margin-bottom: 10px; }
+        input[type="text"] { width: 100%; box-sizing: border-box; padding: 12px; font-size: 1rem; border-radius: 8px; border: 1px solid #555; background: #222; color: #fff; }
+        
+        /* 予測変換のリスト */
+        .suggestions { display: none; position: absolute; top: 100%; left: 0; right: 0; background: #333; border: 1px solid #555; border-radius: 4px; z-index: 10; max-height: 200px; overflow-y: auto; }
+        .suggestion-item { padding: 12px; border-bottom: 1px solid #444; cursor: pointer; }
+        .suggestion-item:active { background: #555; }
+        
+        /* 選んだポケモンのリスト */
+        .party-box { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 15px; min-height: 40px; padding: 10px; background: #1a1a1a; border-radius: 8px; border: 1px dashed #444; }
+        .poke-chip { background: #00ffcc; color: #000; padding: 6px 12px; border-radius: 20px; font-weight: bold; display: flex; align-items: center; font-size: 0.9rem; }
+        .poke-chip span { margin-left: 8px; cursor: pointer; background: #000; color: #fff; border-radius: 50%; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.8rem; }
+        
+        /* 判定結果 */
+        .result-card { background: #1e1e1e; padding: 12px; margin-bottom: 10px; border-radius: 4px; border-left: 5px solid #00ffcc; }
     </style>
 </head>
 <body>
 
-    <h2>1. 相手のパーティ（タップで選択）</h2>
-    <div class="enemy-grid" id="enemy-container">
-        <!-- JavaScriptでここにボタンが生成されます -->
+    <h2>1. 自分のパーティ（追加）</h2>
+    <div class="input-group">
+        <input type="text" id="myInput" placeholder="ひらがなで入力 (例: めがは)" autocomplete="off">
+        <div id="mySuggestions" class="suggestions"></div>
     </div>
+    <div class="party-box" id="myPartyList"></div>
 
-    <button class="reset-btn" onclick="resetSelection()">選択をリセット</button>
+    <h2>2. 相手のパーティ（追加）</h2>
+    <div class="input-group">
+        <input type="text" id="enemyInput" placeholder="ひらがなで入力 (例: がぶ)" autocomplete="off">
+        <div id="enemySuggestions" class="suggestions"></div>
+    </div>
+    <div class="party-box" id="enemyPartyList"></div>
 
-    <h2>2. あなたのパーティの選出アドバイス</h2>
-    <div id="results-container">
-        <!-- JavaScriptでここに結果が生成されます -->
+    <h2>3. 状況分析</h2>
+    <div id="analysis-result">
+        <div class="result-card" style="border-left-color: #555; color: #aaa;">
+            パーティを入力すると、ここに情報が表示されます。
+        </div>
     </div>
 
     <script>
-        // --- 設定エリア：ここを書き換えると自分専用になります ---
-
-        // 相手の環境ポケモンリスト（追加・変更OK）
-        const enemyList = [
-            "サーナイト", "ミミッキュ", "ライチュウ", 
-            "ムクホーク", "ガブリアス", "マスカーニャ"
+        // ポケモンのデータベース（よく使うものを登録しておきます）
+        // ※ここをご自身で自由に増やせます
+        const pokemonDB = [
+            "ガブリアス", "ミミッキュ", "マスカーニャ", "サーナイト", "ライチュウ", "ムクホーク",
+            "ポットデス", "サーフゴー", "ガメノデス", "ビビヨン", "オーロンゲ",
+            "メガハッサム", "メガリザードンY", "カイリュー", "ハバタクカミ", "パオジアン", "テツノツツミ"
         ];
 
-        // あなたのパーティと基本アドバイス
-        const myParty = [
-            { name: "ポットデス", text: "ミミッキュの影打ちに注意。相手の物理耐久が低ければ「からをやぶる」で全抜きを狙える。" },
-            { name: "サーフゴー", text: "ミミッキュ、サーナイトに一致鋼技で有利。相手のガブリアスの地面技には注意。" },
-            { name: "ガブリアス", text: "ライチュウの電気技無効。相手のガブリアスとは素早さ同速勝負になる点に注意。" },
-            { name: "ガメノデス", text: "ムクホークなどの物理アタッカーに強め。マスカーニャの草技は4倍弱点なので対面したら即引き推奨。" },
-            { name: "ビビヨン", text: "相手に先制技持ち（ミミッキュ・マスカーニャ）が多いので、動かす際はオーロンゲの壁展開の後が安全。" },
-            { name: "オーロンゲ", text: "先制「ひかりのかべ」「リフレクター」で、相手のミミッキュやマスカーニャの猛攻を耐える起点を作れる。初手出し安定。" }
-        ];
+        let myParty = [];
+        let enemyParty = [];
 
-        // --------------------------------------------------------
-
-        let selectedEnemies = [];
-
-        // 画面読み込み時の初期設定
-        window.onload = function() {
-            const enemyContainer = document.getElementById('enemy-container');
-            enemyList.forEach(enemy => {
-                const div = document.createElement('div');
-                div.className = 'enemy-btn';
-                div.textContent = enemy;
-                div.onclick = () => toggleEnemy(div, enemy);
-                enemyContainer.appendChild(div);
+        // ひらがなをカタカナに変換する関数（「がぶ」で「ガブリアス」をヒットさせるため）
+        function hiraToKata(str) {
+            return str.replace(/[\u3041-\u3096]/g, function(match) {
+                var chr = match.charCodeAt(0) + 0x60;
+                return String.fromCharCode(chr);
             });
+        }
+
+        // 入力欄のイベント設定
+        setupAutocomplete("myInput", "mySuggestions", myParty, "myPartyList");
+        setupAutocomplete("enemyInput", "enemySuggestions", enemyParty, "enemyPartyList");
+
+        function setupAutocomplete(inputId, suggestionId, partyArray, listId) {
+            const input = document.getElementById(inputId);
+            const suggestionBox = document.getElementById(suggestionId);
+
+            input.addEventListener("input", function() {
+                const val = hiraToKata(this.value.trim());
+                suggestionBox.innerHTML = "";
+                
+                if (!val) {
+                    suggestionBox.style.display = "none";
+                    return;
+                }
+
+                // 入力文字が含まれるポケモンを検索
+                const matches = pokemonDB.filter(poke => poke.includes(val));
+                
+                if (matches.length > 0) {
+                    suggestionBox.style.display = "block";
+                    matches.forEach(poke => {
+                        const div = document.createElement("div");
+                        div.className = "suggestion-item";
+                        div.textContent = poke;
+                        div.onclick = function() {
+                            if (partyArray.length < 6 && !partyArray.includes(poke)) {
+                                partyArray.push(poke);
+                                updatePartyUI(partyArray, listId);
+                                updateAnalysis();
+                            }
+                            input.value = "";
+                            suggestionBox.style.display = "none";
+                        };
+                        suggestionBox.appendChild(div);
+                    });
+                } else {
+                    suggestionBox.style.display = "none";
+                }
+            });
+
+            // 外側をタップしたらサジェストを閉じる
+            document.addEventListener("click", function(e) {
+                if (e.target !== input) suggestionBox.style.display = "none";
+            });
+        }
+
+        // パーティ表示の更新
+        function updatePartyUI(partyArray, listId) {
+            const box = document.getElementById(listId);
+            box.innerHTML = "";
+            partyArray.forEach((poke, index) => {
+                const chip = document.createElement("div");
+                chip.className = "poke-chip";
+                chip.innerHTML = `${poke} <span onclick="removePoke('${listId}', ${index})">✕</span>`;
+                box.appendChild(chip);
+            });
+        }
+
+        // ポケモンの削除
+        window.removePoke = function(listId, index) {
+            if (listId === "myPartyList") {
+                myParty.splice(index, 1);
+                updatePartyUI(myParty, listId);
+            } else {
+                enemyParty.splice(index, 1);
+                updatePartyUI(enemyParty, listId);
+            }
             updateAnalysis();
         };
 
-        // 相手ポケモンをタップした時の処理
-        function toggleEnemy(element, enemyName) {
-            element.classList.toggle('active');
-            if (selectedEnemies.includes(enemyName)) {
-                selectedEnemies = selectedEnemies.filter(name => name !== enemyName);
-            } else {
-                selectedEnemies.push(enemyName);
-            }
-            updateAnalysis();
-        }
-
-        // リセットボタンの処理
-        function resetSelection() {
-            selectedEnemies = [];
-            document.querySelectorAll('.enemy-btn').forEach(btn => btn.classList.remove('active'));
-            updateAnalysis();
-        }
-
-        // 選出アドバイスの更新処理
+        // 分析結果の更新（今回は入力されたポケモンの確認用）
         function updateAnalysis() {
-            const container = document.getElementById('results-container');
-            container.innerHTML = '';
-
-            if (selectedEnemies.length === 0) {
-                container.innerHTML = '<div class="result-card"><p>相手のポケモンを選択すると、有利・不利のアドバイスがここに表示されます。</p></div>';
+            const resultBox = document.getElementById('analysis-result');
+            
+            if (myParty.length === 0 && enemyParty.length === 0) {
+                resultBox.innerHTML = '<div class="result-card" style="border-left-color: #555; color: #aaa;">パーティを入力すると、ここに情報が表示されます。</div>';
                 return;
             }
 
-            myParty.forEach(myPoke => {
-                let statusClass = "status-mid";
-                let statusText = "【一長一短】";
-
-                // --- 簡易相性チェック ---
-                // ※ ここに条件を追加していくと賢くなります
-                if (myPoke.name === "サーフゴー" && (selectedEnemies.includes("ミミッキュ") || selectedEnemies.includes("サーナイト"))) {
-                    statusClass = "status-high";
-                    statusText = "【有利！】";
-                }
-                if (myPoke.name === "ガメノデス" && selectedEnemies.includes("マスカーニャ")) {
-                    statusClass = "status-low";
-                    statusText = "【危険・選出注意】";
-                }
-                if (myPoke.name === "オーロンゲ" && selectedEnemies.length > 0) {
-                    statusClass = "status-high";
-                    statusText = "【初手安定】"; // 壁貼りは汎用性が高いため
-                }
-
-                const div = document.createElement('div');
-                div.className = `result-card ${statusClass}`;
-                div.innerHTML = `<h3><span style="color:inherit;">${statusText}</span> ${myPoke.name}</h3><p>${myPoke.text}</p>`;
-                container.appendChild(div);
-            });
+            resultBox.innerHTML = `
+                <div class="result-card">
+                    <strong>【確認】</strong><br>
+                    自陣: ${myParty.length}匹<br>
+                    敵陣: ${enemyParty.length}匹<br>
+                    <small style="color:#aaa; margin-top:5px; display:block;">
+                    ※ここから先は、全ポケモンのタイプ相性データなどを組み込んでいくことで、本格的な有利不利計算ツールに進化させることができます。
+                    </small>
+                </div>
+            `;
         }
     </script>
 </body>
